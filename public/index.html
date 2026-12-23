@@ -3,29 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Consulta de CPF</title>
+<title>Clientes e cheques</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <h1>Consulta de CPF</h1>
-  <p>Confira se um CPF é válido. A verificação acontece no seu navegador.</p>
-  <form id="form">
-    <label for="cpf">CPF</label>
-    <input id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" required>
-    <fieldset id="oficial" hidden>
-      <legend>Situação cadastral (opcional)</legend>
-      <label for="nascimento">Data de nascimento</label>
-      <input id="nascimento" type="date">
-      <label class="check"><input id="titular" type="checkbox">
-        <span>Sou o titular deste CPF e autorizo a consulta na base oficial. O app não armazena esses dados.</span></label>
-    </fieldset>
-    <button>Consultar</button>
+<main id="login" hidden>
+  <h1>Clientes e cheques</h1>
+  <form id="form-login">
+    <label>Usuário <input name="usuario" autocomplete="username" autocapitalize="none" required></label>
+    <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+    <button>Entrar</button>
   </form>
-  <section id="resultado" aria-live="polite"></section>
-  <footer>Serviço independente, sem vínculo com a Receita Federal, a SEFAZ ou o governo.
-    Consulta oficial gratuita: <a href="https://servicos.receita.fazenda.gov.br/Servicos/CPF/ConsultaSituacao/ConsultaPublica.asp" rel="noreferrer">site da Receita Federal</a>.</footer>
 </main>
+
+<main id="app" hidden>
+  <header>
+    <h1>Clientes e cheques</h1>
+    <button id="sair" class="leve">Sair</button>
+  </header>
+  <nav>
+    <button data-aba="cheques">Cheques</button>
+    <button data-aba="clientes">Clientes</button>
+    <button data-aba="historico">Histórico</button>
+  </nav>
+
+  <section id="cheques">
+    <details>
+      <summary>Registrar cheque</summary>
+      <form id="form-cheque" class="grade">
+        <label>CPF ou CNPJ do emitente <input name="documento" autocomplete="off" required></label>
+        <label>Nome do emitente <input name="emitente" autocomplete="off" required></label>
+        <p id="aviso-emitente" class="largo" aria-live="polite"></p>
+        <label>Banco <input name="banco" inputmode="numeric" required></label>
+        <label>Agência <input name="agencia" required></label>
+        <label>Conta <input name="conta" required></label>
+        <label>Número do cheque <input name="numero" inputmode="numeric" required></label>
+        <label>Valor (R$) <input name="valor" inputmode="decimal" placeholder="0,00" required></label>
+        <label>Bom para <input name="bom_para" type="date" required></label>
+        <label class="largo">Recebido do cliente <select name="cliente_id"></select></label>
+        <button class="largo">Salvar cheque</button>
+      </form>
+    </details>
+    <label>Buscar <input id="busca-cheque" type="search" placeholder="Nome, CPF, CNPJ ou número"></label>
+    <p id="total"></p>
+    <ul id="lista-cheques"></ul>
+  </section>
+
+  <section id="clientes" hidden>
+    <details id="ficha">
+      <summary>Ficha de cliente</summary>
+      <form id="form-cliente" class="grade">
+        <label>CPF ou CNPJ <input name="documento" autocomplete="off" required></label>
+        <label>Nome <input name="nome" autocomplete="off" required></label>
+        <label>Data de nascimento <input name="nascimento" type="date"></label>
+        <label>Telefone <input name="telefone" type="tel" autocomplete="off"></label>
+        <label class="largo">Observações <textarea name="observacoes" rows="3"></textarea></label>
+        <button class="largo">Salvar ficha</button>
+        <button type="reset" class="leve largo">Limpar</button>
+      </form>
+    </details>
+    <label>Buscar <input id="busca-cliente" type="search" placeholder="Nome, CPF ou CNPJ"></label>
+    <ul id="lista-clientes"></ul>
+  </section>
+
+  <section id="historico" hidden>
+    <p>Últimas 200 consultas à base oficial.</p>
+    <ul id="lista-historico"></ul>
+  </section>
+</main>
+
+<dialog id="consulta">
+  <form id="form-consulta">
+    <h2>Consultar situação do CPF</h2>
+    <p id="consulta-nome"></p>
+    <label>Motivo <select name="motivo" required></select></label>
+    <label class="check"><input name="autorizado" type="checkbox" required>
+      <span>Tenho autorização ou base legal para esta consulta. Ela ficará registrada no meu nome.</span></label>
+    <button>Consultar</button>
+    <button type="button" id="cancelar" class="leve">Cancelar</button>
+  </form>
+</dialog>
+<p id="mensagem" role="status"></p>
 <script type="module" src="app.js"></script>
 </body>
 </html>

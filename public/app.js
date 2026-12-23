@@ -1,4 +1,4 @@
-import { formatar, limpar, validar, validarCpf } from './documento.js';
+import { formatar, limpar, validar, validarCnpj, validarCpf } from './documento.js';
 
 const $ = (id) => document.getElementById(id);
 let dados;
@@ -118,7 +118,7 @@ function desenharClientes() {
     li.append(el('strong', c.nome), el('span', [formatar(c.documento), c.telefone].filter(Boolean).join(' | ')));
     if (c.observacoes) li.append(el('span', c.observacoes));
     if (c.situacao) {
-      li.append(el('span', `Situação do CPF: ${c.situacao}${c.nome_oficial ? `, em nome de ${c.nome_oficial}` : ''} (${new Date(c.consultado_em).toLocaleDateString('pt-BR')})`));
+      li.append(el('span', `Situação do ${validarCpf(c.documento) ? 'CPF' : 'CNPJ'}: ${c.situacao}${c.nome_oficial ? `, em nome de ${c.nome_oficial}` : ''} (${new Date(c.consultado_em).toLocaleDateString('pt-BR')})`));
     }
     li.append(el('span', ...resumo(c.documento)));
     const acoes = el('div', null, 'acoes');
@@ -130,12 +130,21 @@ function desenharClientes() {
         $('consulta').showModal();
       }));
     }
+    if (validarCnpj(c.documento)) {
+      acoes.append(botao('Consultar CNPJ', async () => {
+        await api('POST', `clientes/${c.id}/cnpj`);
+        await carregar();
+        avisar('Situação do CNPJ atualizada.');
+      }));
+    }
     acoes.append(botao('Editar', () => {
       const f = $('form-cliente');
       f.reset();
       for (const k of ['nome', 'nascimento', 'telefone', 'observacoes']) f.elements[k].value = c[k] ?? '';
       f.elements.documento.value = formatar(c.documento);
       editando = c.id;
+      mostrarBuscaCnpj();
+      $('ficha').querySelector('summary').textContent = 'Editar ficha';
       $('ficha').open = true;
       f.elements.nome.focus();
     }), botao('Excluir', async () => {
@@ -174,7 +183,7 @@ function abrirAba(nome) {
   }
 }
 for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => abrirAba(b.dataset.aba));
-abrirAba('cheques');
+abrirAba('clientes');
 
 for (const id of ['form-cheque', 'form-cliente']) {
   $(id).elements.documento.addEventListener('change', (e) => { e.target.value = formatar(e.target.value); });
@@ -187,7 +196,31 @@ $('form-cheque').elements.documento.addEventListener('input', (e) => {
   $('aviso-emitente').className = `largo ${classe}`;
 });
 $('form-cheque').addEventListener('reset', () => { $('aviso-emitente').textContent = ''; });
-$('form-cliente').addEventListener('reset', () => { editando = null; });
+function mostrarBuscaCnpj() {
+  $('buscar-cnpj').hidden = !validarCnpj($('form-cliente').elements.documento.value);
+  $('aviso-cnpj').textContent = '';
+}
+$('form-cliente').elements.documento.addEventListener('input', mostrarBuscaCnpj);
+$('form-cliente').addEventListener('reset', () => {
+  editando = null;
+  $('ficha').querySelector('summary').textContent = 'Nova ficha';
+  $('buscar-cnpj').hidden = true;
+  $('aviso-cnpj').textContent = '';
+});
+$('buscar-cnpj').addEventListener('click', (e) => executar(async () => {
+  const f = $('form-cliente').elements;
+  const doc = f.documento.value;
+  const r = await api('POST', 'cnpj', { documento: doc });
+  if (limpar(f.documento.value) !== limpar(doc)) return; // o documento mudou durante a busca
+  // Preenche só o que está vazio, para não apagar o que já foi digitado.
+  const preencher = (campo, valor) => { if (valor && !campo.value.trim()) campo.value = valor; };
+  preencher(f.nome, r.nome);
+  preencher(f.telefone, r.telefone);
+  preencher(f.observacoes, [r.fantasia && `Nome fantasia: ${r.fantasia}`, r.atividade && `Atividade: ${r.atividade}`,
+    r.endereco && `Endereço: ${r.endereco}`].filter(Boolean).join('\n'));
+  $('aviso-cnpj').textContent = `${r.nome}. Situação: ${r.situacao}`;
+  $('aviso-cnpj').className = r.situacao === 'ATIVA' ? 'largo' : 'largo erro';
+}, e.currentTarget));
 $('busca-cheque').addEventListener('input', desenharCheques);
 $('busca-cliente').addEventListener('input', desenharClientes);
 $('cancelar').addEventListener('click', () => $('consulta').close());

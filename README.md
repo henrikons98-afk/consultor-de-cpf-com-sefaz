@@ -11,7 +11,9 @@ Requer Node 22.13+, sem dependências.
 - **Cheques:** emitente (CPF ou CNPJ), valor, data e situação. Avisa quando o
   emitente já teve cheque devolvido **registrado neste sistema**.
 - **Clientes:** fichas com dados de contato e observações.
-- **Consulta oficial (opcional):** nome e situação do CPF pela API do Serpro.
+- **CNPJ (gratuito):** razão social, situação, telefone, atividade e endereço, pela
+  [BrasilAPI](https://brasilapi.com.br). Consulte um por vez; não automatize em massa.
+- **Consulta de CPF (opcional):** nome e situação do CPF pela API do Serpro.
   Preencha `.env` a partir de `.env.example`. Exige data de nascimento, motivo e
   confirmação de base legal; cada tentativa fica no histórico.
 

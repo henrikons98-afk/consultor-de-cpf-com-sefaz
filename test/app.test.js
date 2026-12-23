@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formatar, mascarar, validarCnpj, validarCpf } from '../public/documento.js';
 import { abrirBanco, salvarUsuario } from '../db.js';
+import { criarConsultaCnpj } from '../cnpj.js';
 import { criarSerpro, ErroConsulta } from '../serpro.js';
 import { criarServidor, dataValida } from '../server.js';
 
@@ -114,4 +115,28 @@ test('servidor: fichas, cheques e consulta com histórico', async (t) => {
   d = (await http('GET', '/api/dados')).corpo;
   assert.equal(d.cheques[0].status, 'devolvido');
   assert.equal(d.cheques[0].cliente_id, null);
+});
+
+test('CNPJ: resume a resposta, trata erros e atualiza a ficha', async (t) => {
+  const com = (status, corpo) => criarConsultaCnpj({ fetch: async (url) => {
+    assert.equal(url, 'https://brasilapi.com.br/api/cnpj/v1/00000000000191');
+    return resposta(status, corpo);
+  } });
+  await assert.rejects(com(404, {})('00000000000191'), { status: 404 });
+  await assert.rejects(com(503, {})('00000000000191'), { status: 502 });
+  await assert.rejects(com(200, {})('00000000000191'), { status: 502 });
+  const consultarCnpj = com(200, { razao_social: 'LOJA SA', descricao_situacao_cadastral: 'BAIXADA',
+    descricao_tipo_de_logradouro: 'RUA', logradouro: 'UM', numero: '2', municipio: 'BRASILIA', uf: 'DF', qsa: [{ nome_socio: 'X' }] });
+  assert.deepEqual(await consultarCnpj('00000000000191'), { nome: 'LOJA SA', situacao: 'BAIXADA', fantasia: null,
+    telefone: null, atividade: null, endereco: 'RUA UM, 2, BRASILIA, DF' });
+
+  const http = await iniciar(t, { consultarCnpj });
+  assert.equal((await http('POST', '/api/cnpj', { documento: '00000000000191' })).status, 401);
+  await http('POST', '/api/login', login);
+  assert.equal((await http('POST', '/api/cnpj', { documento: '11144477735' })).status, 400);
+  await http('POST', '/api/clientes', { documento: '00.000.000/0001-91', nome: 'Loja' });
+  await http('POST', '/api/clientes', cliente);
+  assert.equal((await http('POST', '/api/clientes/1/cnpj')).status, 200);
+  assert.equal((await http('POST', '/api/clientes/2/cnpj')).status, 400);
+  assert.equal((await http('GET', '/api/dados')).corpo.clientes.find((c) => c.id === 1).situacao, 'BAIXADA');
 });

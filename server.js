@@ -2,8 +2,9 @@ import http from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { limpar, mascarar, validar, validarCpf } from './public/documento.js';
+import { limpar, mascarar, validar, validarCnpj, validarCpf } from './public/documento.js';
 import { abrirBanco, conferirSenha, gerarHash } from './db.js';
+import { criarConsultaCnpj } from './cnpj.js';
 import { criarSerpro, ErroConsulta as Erro } from './serpro.js';
 
 const ARQUIVOS = {
@@ -62,7 +63,7 @@ async function lerJson(req) {
   return j;
 }
 
-export function criarServidor({ db, consultar, limiteUsuario = 20, limiteDia = 100, https = false, confiarProxy = false }) {
+export function criarServidor({ db, consultar, consultarCnpj, limiteUsuario = 20, limiteDia = 100, https = false, confiarProxy = false }) {
   const falhas = new Map(); // tentativas de login por IP, em memória
   const hashFalso = gerarHash('inexistente');
   const mudar = (sql, ...v) => {
@@ -126,6 +127,16 @@ export function criarServidor({ db, consultar, limiteUsuario = 20, limiteDia = 1
     }
   }
 
+  async function atualizarCnpj(id) {
+    const c = db.prepare('SELECT documento FROM clientes WHERE id = ?').get(id);
+    if (!c) throw new Erro(404, 'Não encontrado.');
+    if (!validarCnpj(c.documento)) throw new Erro(400, 'Esta ficha não é de CNPJ.');
+    const r = await consultarCnpj(c.documento);
+    db.prepare('UPDATE clientes SET situacao = ?, nome_oficial = ?, consultado_em = ? WHERE id = ? AND documento = ?')
+      .run(r.situacao, r.nome, Date.now(), id, c.documento);
+    return r;
+  }
+
   async function api(req, res, caminho) {
     const rota = `${req.method} ${caminho.replace(/\/\d+(?=\/|$)/, '/:id')}`;
     const id = Number(/\/(\d+)(?=\/|$)/.exec(caminho)?.[1]);
@@ -168,6 +179,13 @@ export function criarServidor({ db, consultar, limiteUsuario = 20, limiteDia = 1
         return existir(mudar('DELETE FROM clientes WHERE id = ?', id));
       case 'POST /api/clientes/:id/consulta':
         return consultarCliente(id, usuario, await lerJson(req));
+      case 'POST /api/clientes/:id/cnpj':
+        return atualizarCnpj(id);
+      case 'POST /api/cnpj': {
+        const { documento: doc } = await lerJson(req);
+        if (!validarCnpj(doc)) throw new Erro(400, 'CNPJ inválido.');
+        return consultarCnpj(limpar(doc));
+      }
       case 'POST /api/cheques': {
         const c = await lerJson(req);
         if (!Number.isSafeInteger(c.centavos) || c.centavos <= 0) throw new Erro(400, 'Valor inválido.');
@@ -232,7 +250,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const porta = Number(env.PORT) || 3000;
   const host = env.HOST || '127.0.0.1';
   criarServidor({
-    db, consultar,
+    db, consultar, consultarCnpj: criarConsultaCnpj(),
     limiteUsuario: Number(env.LIMITE_USUARIO_HORA) || 20,
     limiteDia: Number(env.LIMITE_DIA) || 100,
     https: env.HTTPS === '1',

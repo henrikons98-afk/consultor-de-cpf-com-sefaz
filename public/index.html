@@ -22,12 +22,12 @@
     <button id="sair" class="leve">Sair</button>
   </header>
   <nav>
-    <button data-aba="cheques">Cheques</button>
     <button data-aba="clientes">Clientes</button>
+    <button data-aba="cheques">Cheques</button>
     <button data-aba="historico">Histórico</button>
   </nav>
 
-  <section id="cheques">
+  <section id="cheques" hidden>
     <details>
       <summary>Registrar cheque</summary>
       <form id="form-cheque" class="grade">
@@ -49,11 +49,13 @@
     <ul id="lista-cheques"></ul>
   </section>
 
-  <section id="clientes" hidden>
+  <section id="clientes">
     <details id="ficha">
-      <summary>Ficha de cliente</summary>
+      <summary>Nova ficha</summary>
       <form id="form-cliente" class="grade">
         <label>CPF ou CNPJ <input name="documento" autocomplete="off" required></label>
+        <button type="button" id="buscar-cnpj" class="leve largo" hidden>Preencher com dados do CNPJ</button>
+        <p id="aviso-cnpj" class="largo" aria-live="polite"></p>
         <label>Nome <input name="nome" autocomplete="off" required></label>
         <label>Data de nascimento <input name="nascimento" type="date"></label>
         <label>Telefone <input name="telefone" type="tel" autocomplete="off"></label>

@@ -1,4 +1,4 @@
-# consultor-de-cpf-com-sefaz
+# cpf-consulta
 
     npm start    # http://localhost:3000 (Node 22+, sem dependências)
     npm test

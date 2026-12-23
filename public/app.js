@@ -143,7 +143,7 @@ function desenharClientes() {
       for (const k of ['nome', 'nascimento', 'telefone', 'observacoes']) f.elements[k].value = c[k] ?? '';
       f.elements.documento.value = formatar(c.documento);
       editando = c.id;
-      mostrarBuscaCnpj();
+      aoMudarDocumento();
       $('ficha').querySelector('summary').textContent = 'Editar ficha';
       $('ficha').open = true;
       f.elements.nome.focus();
@@ -196,21 +196,43 @@ $('form-cheque').elements.documento.addEventListener('input', (e) => {
   $('aviso-emitente').className = `largo ${classe}`;
 });
 $('form-cheque').addEventListener('reset', () => { $('aviso-emitente').textContent = ''; });
-function mostrarBuscaCnpj() {
-  $('buscar-cnpj').hidden = !validarCnpj($('form-cliente').elements.documento.value);
-  $('aviso-cnpj').textContent = '';
+function mostrarAviso(texto, erro = false) {
+  $('aviso-documento').textContent = texto;
+  $('aviso-documento').className = erro ? 'largo erro' : 'largo';
 }
-$('form-cliente').elements.documento.addEventListener('input', mostrarBuscaCnpj);
+function aoMudarDocumento() {
+  const doc = limpar($('form-cliente').elements.documento.value);
+  $('buscar-cnpj').hidden = !validarCnpj(doc);
+  $('site-receita').hidden = !validarCpf(doc);
+  mostrarAviso('');
+  if (!validar(doc)) {
+    if (doc.length === 11 || doc.length >= 14) mostrarAviso('CPF ou CNPJ inválido. Confira os números.', true);
+    return;
+  }
+  const existente = dados.clientes.find((c) => c.documento === doc && c.id !== editando);
+  if (existente) return mostrarAviso(`Já existe ficha deste documento: ${existente.nome}.`, true);
+  if (validarCnpj(doc)) { if (!editando) executar(buscarCnpj, $('buscar-cnpj')); return; }
+  mostrarAviso(`Número de CPF válido. ${resumo(doc)[0]} ${dados.oficial
+    ? 'Salve a ficha com a data de nascimento para consultar nome e situação.'
+    : 'Nome e situação: consulte no site da Receita.'}`);
+}
+$('form-cliente').elements.documento.addEventListener('input', aoMudarDocumento);
 $('form-cliente').addEventListener('reset', () => {
   editando = null;
   $('ficha').querySelector('summary').textContent = 'Nova ficha';
   $('buscar-cnpj').hidden = true;
-  $('aviso-cnpj').textContent = '';
+  $('site-receita').hidden = true;
+  mostrarAviso('');
 });
-$('buscar-cnpj').addEventListener('click', (e) => executar(async () => {
+async function buscarCnpj() {
+  mostrarAviso('Buscando dados do CNPJ...');
   const f = $('form-cliente').elements;
   const doc = f.documento.value;
-  const r = await api('POST', 'cnpj', { documento: doc });
+  let r;
+  try { r = await api('POST', 'cnpj', { documento: doc }); } catch (e) {
+    if (limpar(f.documento.value) === limpar(doc)) mostrarAviso(e.message, true);
+    return;
+  }
   if (limpar(f.documento.value) !== limpar(doc)) return; // o documento mudou durante a busca
   // Preenche só o que está vazio, para não apagar o que já foi digitado.
   const preencher = (campo, valor) => { if (valor && !campo.value.trim()) campo.value = valor; };
@@ -218,9 +240,9 @@ $('buscar-cnpj').addEventListener('click', (e) => executar(async () => {
   preencher(f.telefone, r.telefone);
   preencher(f.observacoes, [r.fantasia && `Nome fantasia: ${r.fantasia}`, r.atividade && `Atividade: ${r.atividade}`,
     r.endereco && `Endereço: ${r.endereco}`].filter(Boolean).join('\n'));
-  $('aviso-cnpj').textContent = `${r.nome}. Situação: ${r.situacao}`;
-  $('aviso-cnpj').className = r.situacao === 'ATIVA' ? 'largo' : 'largo erro';
-}, e.currentTarget));
+  mostrarAviso(`${r.nome}. Situação: ${r.situacao}`, r.situacao !== 'ATIVA');
+}
+$('buscar-cnpj').addEventListener('click', (e) => executar(buscarCnpj, e.currentTarget));
 $('busca-cheque').addEventListener('input', desenharCheques);
 $('busca-cliente').addEventListener('input', desenharClientes);
 $('cancelar').addEventListener('click', () => $('consulta').close());

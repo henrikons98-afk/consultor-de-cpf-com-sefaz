@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulta de CPF</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Consulta de CPF</h1>
+  <p>Confira se um CPF é válido. A verificação acontece no seu navegador.</p>
+  <form id="form">
+    <label for="cpf">CPF</label>
+    <input id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" required>
+    <fieldset id="oficial" hidden>
+      <legend>Situação cadastral (opcional)</legend>
+      <label for="nascimento">Data de nascimento</label>
+      <input id="nascimento" type="date">
+      <label class="check"><input id="titular" type="checkbox">
+        <span>Sou o titular deste CPF e autorizo a consulta na base oficial. O app não armazena esses dados.</span></label>
+    </fieldset>
+    <button>Consultar</button>
+  </form>
+  <section id="resultado" aria-live="polite"></section>
+  <footer>Serviço independente, sem vínculo com a Receita Federal, a SEFAZ ou o governo.
+    Consulta oficial gratuita: <a href="https://servicos.receita.fazenda.gov.br/Servicos/CPF/ConsultaSituacao/ConsultaPublica.asp" rel="noreferrer">site da Receita Federal</a>.</footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
